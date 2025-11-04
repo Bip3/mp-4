@@ -1,65 +1,117 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import { useEffect, useState } from "react";
+
+type Item = {
+    id: number;
+    title: string;
+    image: string | null;
+    artist: string;
+    dated: string | null;
+    culture: string | null;
+    medium: string | null;
+    url: string | null;
+};
+
+export default function HomePage() {
+    const [q, setQ] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [err, setErr] = useState<string | null>(null);
+    const [items, setItems] = useState<Item[]>([]);
+    const [total, setTotal] = useState<number | null>(null);
+
+    async function doSearch(query: string) {
+        setLoading(true);
+        setErr(null);
+        try {
+            const r = await fetch(`/api/harvard?q=${encodeURIComponent(query)}&size=24`);
+            const j = await r.json();
+            if (!r.ok) throw new Error(j?.error || `failed (${r.status})`);
+            setItems(j.items || []);
+            setTotal(j.total ?? null);
+        } catch (e: any) {
+            setErr(e.message || "something went wrong");
+            setItems([]);
+            setTotal(null);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => { doSearch("cats"); }, []);
+
+    function onSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        doSearch(q || "cats");
+    }
+
+    return (
+        <main className="min-h-screen p-4 max-w-5xl mx-auto">
+            <h1 className="text-2xl font-semibold mb-2">Harvard Art Museums – quick search</h1>
+            <p className="text-sm text-gray-600 mb-4">
+                Type something. Results shown 24 at a time.
+            </p>
+
+            <form onSubmit={onSubmit} className="flex gap-2 mb-4">
+                <input
+                    className="flex-1 rounded border px-3 py-2"
+                    placeholder="search term"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    aria-label="Search"
+                />
+                <button className="rounded border px-4 py-2" disabled={loading} type="submit">
+                    {loading ? "..." : "Search"}
+                </button>
+            </form>
+
+            {err && (
+                <div className="mb-4 rounded border border-red-300 bg-red-50 p-2 text-sm">
+                    {err.includes("429") ? "rate limited, try again later" : err}
+                </div>
+            )}
+
+            {!loading && total !== null && (
+                <div className="text-sm text-gray-700 mb-3">
+                    total matches: {total} (showing up to 24)
+                </div>
+            )}
+
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
+                {items.map((it) => (
+                    <div key={it.id} className="rounded border bg-white overflow-hidden">
+                        <div className="aspect-[4/3] bg-gray-100 flex items-center justify-center">
+                            {it.image ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={it.image} alt={it.title} className="w-full h-full object-cover" loading="lazy" />
+                            ) : (
+                                <span className="text-xs text-gray-500 p-2">no image</span>
+                            )}
+                        </div>
+                        <div className="p-3">
+                            <div className="font-medium text-sm mb-1">{it.title || "Untitled"}</div>
+                            <div className="text-xs text-gray-700">{it.artist}</div>
+                            <div className="text-[11px] text-gray-500">
+                                {[it.dated, it.culture, it.medium].filter(Boolean).join(" • ")}
+                            </div>
+                            {it.url && (
+                                <a
+                                    className="inline-block mt-2 text-xs underline"
+                                    href={it.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    more info
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            <div className="text-[11px] text-gray-500 mt-6">
+                note: sometimes the API returns stuff without images; i’m just skipping most of that for now.
+            </div>
+        </main>
+    );
 }
